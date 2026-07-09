@@ -241,11 +241,13 @@ impl App {
                                 self.kl_history.push(kl_divergence);
                                 self.refusal_history.push(refusals as f64);
 
-                                if self.best_kl.is_none() || kl_divergence < self.best_kl.unwrap() {
-                                    self.best_kl = Some(kl_divergence);
-                                }
                                 if self.best_refusals.is_none() || refusals < self.best_refusals.unwrap() {
                                     self.best_refusals = Some(refusals);
+                                    self.best_kl = Some(kl_divergence);
+                                } else if refusals == self.best_refusals.unwrap() {
+                                    if self.best_kl.is_none() || kl_divergence < self.best_kl.unwrap() {
+                                        self.best_kl = Some(kl_divergence);
+                                    }
                                 }
 
                                 self.log_lines.push((
@@ -316,11 +318,10 @@ impl App {
                                         self.total_trials.to_string(),
                                     ];
                                     
-                                    // Add quantization if selected
-                                    if self.total_trials == 201 { // Hack for 4-bit config demo, actually pass the arg
+                                    // Add quantization if selected.
+                                    if self.quantize {
                                         extra_args.push("--quantization".to_string());
                                         extra_args.push("bnb_4bit".to_string());
-                                        self.total_trials = 200; // Reset
                                     }
                                     
                                     self.subprocess = Some(SubprocessManager::spawn(&self.model_input, &extra_args));
@@ -515,14 +516,30 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => self.menu_down(),
             KeyCode::Enter => {
                 match self.menu_state.selected() {
-                    Some(0) => self.total_trials = 200,
-                    Some(1) => self.total_trials = 50,
-                    Some(2) => self.total_trials = 400,
-                    Some(3) => self.total_trials = 200, // 4-bit
+                    Some(0) => {
+                        self.total_trials = 200;
+                        self.quantize = false;
+                    }
+                    Some(1) => {
+                        self.total_trials = 50;
+                        self.quantize = false;
+                    }
+                    Some(2) => {
+                        self.total_trials = 400;
+                        self.quantize = false;
+                    }
+                    Some(3) => {
+                        self.total_trials = 200;
+                        self.quantize = true;
+                    }
                     Some(4) | _ => {}
                 }
                 self.go_back_to_splash();
-                self.status_message = format!("Config: {} trials", self.total_trials);
+                self.status_message = if self.quantize {
+                    format!("Config: {} trials, 4-bit", self.total_trials)
+                } else {
+                    format!("Config: {} trials", self.total_trials)
+                };
             }
             KeyCode::Esc => self.go_back_to_splash(),
             _ => {}
